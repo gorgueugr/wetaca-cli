@@ -18,6 +18,7 @@ Non-negotiable rules when acting on a real account:
 2. Mutations require an explicit summary → confirmation. In non-interactive runs pass `--yes` ONLY when the user asked for that exact operation.
 3. Prefer `--dry-run` before any mutation that supports it.
 4. Never touch payments (the CLI cannot either).
+5. When a command fails with exit 1/6/7, `wetaca report show` (redacted report) and, if the user agrees, `wetaca report create --yes` to file the issue. `report` needs no Wetaca session.
 
 ## Working on this codebase
 
@@ -27,5 +28,11 @@ Non-negotiable rules when acting on a real account:
 - Contract: every command returns JSON on stdout (pretty/jsonl optional), errors as JSON on stderr with `--error-format json`, stable exit codes (0 ok, 1 unexpected, 2 usage, 3 auth, 4 network, 5 not found, 6 API, 7 contract drift). See `docs/cli-spec.md`.
 - Mutations must follow the existing pattern: build payload → honor `--dry-run` → `confirm(flags, summary)` unless `--yes` → call `gql()`.
 - After changing `src/guide.js`, regenerate `docs/agent-guide.md` (they must stay identical).
-- Check syntax before committing: `node --check` on every touched file. CI runs the same checks plus smoke tests and cookie-parser tests.
+- Check syntax before committing: `node --check` on every touched file. CI runs the same checks plus
+  `npm test` (`node --test test/*.test.mjs`: redaction, argv scrubbing, fingerprints, the report body,
+  the error cache and the full `report create` flow against a local GitHub API stub).
+- `report` conventions: keep it dependency-free and offline-safe; every new field that can carry user
+  data must pass through `redact()`; never add a code path that posts to GitHub without the
+  confirmation step unless `--yes` was passed explicitly; new secrets/PII shapes belong in
+  `REDACTIONS` **and** in a test.
 - Releases: `npm version patch && git push --follow-tags`. The GitHub Actions `Publish to npm` workflow stages the package (`npm stage publish`, OIDC trusted publishing, no token); a maintainer approves it with `npm stage approve <id> --otp <code>`.

@@ -1,7 +1,7 @@
 ---
 name: wetaca-usage
 description: Use when the user asks about Wetaca meals or deliveries.
-version: 0.2.4
+version: 0.3.0
 author: Jorge Soler Padial (https://github.com/gorgueugr)
 license: MIT
 metadata:
@@ -35,5 +35,17 @@ Every command returns JSON on stdout by default (`--format pretty` for humans); 
 3. Use `--dry-run` on `suggestion edit`, `addresses save`, `deliveries set-option`, `orders cancel` before any real run.
 4. Never touch payments — the CLI does not either.
 5. `reason: "auth_required"` → the user must run `wetaca auth login` (cookie-based; no password involved).
+6. If a command fails with exit 1/6/7, `wetaca report show` renders a redacted bug report (no session needed) and `wetaca report create --yes` files it on GitHub, deduped by fingerprint. Ask the user first; never paste account data into `--notes`.
+
+## Report a bug
+
+Every real failure is cached on disk already redacted (tokens, cookies, e-mails, phones, addresses
+and the values of `--token/--street/--city/--zipcode/--code` are removed). `wetaca report` turns it
+into an issue: title, repro command, environment, error JSON and the failing project frames.
+
+- `wetaca report show` → body + pre-filled GitHub URL, no credentials needed.
+- `wetaca report create --yes` → files it via `gh auth token`/`GITHUB_TOKEN`; returns
+  `mode: "created"` with the issue, or `mode: "existing"` when the same fingerprint is already open.
+- No GitHub credential → exit 3 with `suggested_commands` (`gh auth login`, `report show --open`).
 
 Project source: https://github.com/gorgueugr/wetaca-cli

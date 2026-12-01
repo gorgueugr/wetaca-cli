@@ -23,7 +23,24 @@ Every command returns JSON on stdout by default; errors go to stderr.
 - Stable exit codes: 0 ok · 1 unexpected · 2 usage/validation/confirmation denied · 3 auth ·
   4 network · 5 not found · 6 the API rejected the operation · 7 contract drift (schema changed).
 - \`reason: "auth_required"\` → nothing to retry; the user must log in.
-- \`reason: "contract_drift"\` → don't reinvent the query; open an issue on the repo.
+- \`reason: "contract_drift"\` → don't reinvent the query; file a report: \`wetaca report show\` → \`wetaca report create --yes\`.
+
+## Reporting a bug (exit 1/6/7)
+
+The CLI keeps the last real failure (redacted) on disk. \`wetaca report show\` turns it into a
+GitHub issue: title, repro command, environment, error JSON and the failing project frames.
+No Wetaca session is needed for this.
+
+1. \`wetaca report show\` — inspect the body. It is already redacted: tokens, cookies, e-mail,
+   phone numbers, street addresses and the values of \`--token/--street/--city/--zipcode/--code\`
+   never reach the report.
+2. \`wetaca report create --yes\` — opens the issue on github.com/gorgueugr/wetaca-cli using
+   \`gh auth token\` or \`GITHUB_TOKEN\`. Identical failures are deduped by fingerprint
+   (\`mode: "existing"\` + the open issue instead of a duplicate).
+3. Without a credential: \`wetaca report show --open\` opens the pre-filled GitHub form;
+   \`report_path\` in the JSON is the full markdown to paste.
+
+Ask the user before filing an issue on their behalf. Never paste account data into \`--notes\`.
 
 ## Rules for operations with real effects
 
@@ -69,6 +86,7 @@ Every command returns JSON on stdout by default; errors go to stderr.
   wetaca wallet
   wetaca config path | list | get <k> | set <k> <v>
   wetaca doctor
+  wetaca report show | last | create [--yes]     last failure -> GitHub issue (redacted)
   wetaca skills get wetaca-usage     this guide
 
 ## Typical flows

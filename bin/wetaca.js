@@ -2,6 +2,7 @@
 // wetaca-cli — entry point: arg parsing, dispatch, help, error handling.
 import { CliError, EXIT, printError, loadConfig, configPath, VERSION } from '../src/lib.js';
 import * as C from '../src/commands.js';
+import { reportCmd, recordLastError } from '../src/report.js';
 import { GUIDE } from '../src/guide.js';
 
 const HELP = `wetaca-cli ${VERSION} — your Wetaca from the terminal.
@@ -39,6 +40,12 @@ COMMANDS
   wallet        show
   config        path | list | get <k> | set <k> <v>
   doctor        diagnostics (node, network, session)
+  report        show | last | create       turn the last failure into a GitHub issue
+                show: redacted report + a pre-filled issue URL (no credentials needed)
+                last: the stored failure (raw, still redacted)
+                create [--yes]: files the issue with gh/GITHUB_TOKEN, deduped by fingerprint
+                flags: --title T --notes "..." --expected "..." --repo O/R --error-file F
+                       --doctor (attach doctor output) --open (open the issue/URL) --force
   skills        get wetaca-usage           AI-agent guide (embedded)
   completion    bash | zsh | fish          autocompletion script
 
@@ -58,7 +65,7 @@ GLOBAL FLAGS
 
 const COMPLETION = {
   bash: `_wetaca() {
-  local cur prev nouns="auth me subscription suggestion deliveries orders addresses vouchers wallet config doctor skills completion"
+  local cur prev nouns="auth me subscription suggestion deliveries orders addresses vouchers wallet config doctor report skills completion"
   COMPREPLY=()
   cur="\${COMP_WORDS[COMP_CWORD]}"
   if [ "$COMP_CWORD" -eq 1 ]; then COMPREPLY=( $(compgen -W "$nouns" -- "$cur") ); fi
@@ -66,16 +73,18 @@ const COMPLETION = {
 }
 complete -F _wetaca wetaca`,
   zsh: `#compdef wetaca
-_wetaca() { _alternative 'args:command:(auth me subscription suggestion deliveries orders addresses vouchers wallet config doctor skills completion)' }
+_wetaca() { _alternative 'args:command:(auth me subscription suggestion deliveries orders addresses vouchers wallet config doctor report skills completion)' }
 _wetaca "$@"`,
-  fish: `complete -c wetaca -n '__fish_use_subcommand' -a 'auth me subscription suggestion deliveries orders addresses vouchers wallet config doctor skills completion'`,
+  fish: `complete -c wetaca -n '__fish_use_subcommand' -a 'auth me subscription suggestion deliveries orders addresses vouchers wallet config doctor report skills completion'`,
 };
 
 // ---------- flag parsing ----------
-const BOOL_FLAGS = new Set(['yes', 'no-input', 'dry-run', 'debug', 'no-color', 'help', 'version', 'clipboard', 'cookies-stdin']);
+const BOOL_FLAGS = new Set(['yes', 'no-input', 'dry-run', 'debug', 'no-color', 'help', 'version', 'clipboard', 'cookies-stdin',
+  'open', 'force', 'doctor']);
 const VALUE_FLAGS = new Set(['format', 'error-format', 'profile', 'token', 'refresh-token', 'cookies',
   'weeks', 'feedback', 'set', 'limit', 'offset', 'suggestion', 'profile-suggestion', 'resume', 'code', 'state',
-  'street', 'number', 'floor', 'zipcode', 'city', 'notes', 'firstname', 'lastname', 'phone']);
+  'street', 'number', 'floor', 'zipcode', 'city', 'notes', 'firstname', 'lastname', 'phone',
+  'title', 'expected', 'repo', 'error-file', 'command']);
 
 function parseArgs(argv) {
   const flags = {}, positional = [];
@@ -219,6 +228,9 @@ async function main() {
     case 'doctor':
       result = await C.doctor(args, flags, ctx);
       break;
+    case 'report':
+      result = await reportCmd(verb, args, flags, ctx, { doctor: C.doctor, confirm: C.confirm });
+      break;
     case 'skills':
       if (verb === 'get' && args[0] === 'wetaca-usage') { process.stdout.write(GUIDE); return 0; }
       if (verb === 'list') { result = { skills: [{ id: 'wetaca-usage', description: 'AI-agent usage guide' }] }; break; }
@@ -250,6 +262,9 @@ main()
     const { flags } = parseArgs(process.argv.slice(2));
     const errorFormat = flags['error-format'] === 'json' ? 'json' : 'text';
     const debug = flags.debug === true;
+    // Keep the last failure on disk so `wetaca report` can turn it into an issue
+    // (secrets and personal data are redacted before it is written).
+    recordLastError(err);
     if (err instanceof CliError) {
       printError(err, errorFormat, debug);
       process.exitCode = err.exitCode;

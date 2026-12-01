@@ -38,6 +38,8 @@ jobs:
               console.log('parser tests passed');
             });
           "
+      - name: Unit and contract tests
+        run: npm test
       - name: No secrets or PII in package
         run: |
           npm pack --dry-run > /dev/null

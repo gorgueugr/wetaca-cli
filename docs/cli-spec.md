@@ -44,6 +44,9 @@ vouchers    list
 wallet      show
 config      path | list | get <k> | set <k> <v>
 doctor
+report      show | last | create [--yes] [--title T] [--notes S] [--expected S]
+            [--repo OWNER/REPO] [--error-file F] [--command "noun verb"]
+            [--doctor] [--open] [--force] [--dry-run]
 skills      list | get wetaca-usage
 completion  bash | zsh | fish
 ```
@@ -111,3 +114,47 @@ is unvalidated), new account sign-up with SMS, Google OAuth, weekly survey, acti
 - The `productId`/`profileSuggestionId` ids are internal; they are obtained from `suggestion show`/`deliveries next`.
 - The price is returned in cents (the `*Eur` field is already formatted in some responses).
 - `subscription pause` uses `cancelSubscriptionAccount` with `pausedWeeks`; the API treats it as a temporary pause. Without `--weeks` it is an indefinite pause; reactivate with `subscription resume`.
+
+## 11. Report (`wetaca report`)
+
+Turns the last real failure into a GitHub issue, for people and for agents. Needs **no Wetaca session**.
+
+**Cache.** Every command that fails with a non-usage error writes `<config>/last-error.json` (0600):
+`{ at, command, argv, cli_version, node, platform, error: { code, category, reason, retryable, message,
+suggested_commands, details?, stack_frames[] } }`. Usage errors, declined confirmations and
+`wetaca report` itself never overwrite it. `WETACA_REPORT_CACHE=0` disables the cache.
+`stack_frames` keeps only frames inside `src/` or `bin/` (`file.js:line`), so it never carries the
+user's paths.
+
+**Redaction** runs before anything is written, in the cache and in the report: session JWTs,
+`authorization` headers, `Bearer`/`GitHub`/`npm` tokens, cookie pairs (`refresh-token=…`),
+e-mail addresses, phone numbers (with or without separators), Spanish street lines, postal
+code + city, `$HOME`/`C:\Users\…` paths, and the values of
+`--token --refresh-token --cookies --password --code --street --number --floor --zipcode --city
+--notes --firstname --lastname --phone --email`. Positional names in `profiles pause|resume`,
+`vouchers apply` and `giftcards redeem` are replaced by `«redacted»`; numeric ids are kept.
+`--notes` / `--expected` are user text and are appended **without** redaction: never put account
+data there.
+
+**Fingerprint**: `wf-` + the first 10 hex of sha256 over `command | reason | message` after
+lower-casing, replacing ids/digit runs with `#` and truncating to 160 chars. Version-independent, so
+the same failure across releases dedupes to one issue.
+
+**Verbs and output.**
+- `show` (default): writes `<config>/reports/report-<fingerprint>.md` and returns
+  `{ ok, mode: "manual", fingerprint, title, body, redactions, report_path, repo, issue_url, opened, next }`.
+  `issue_url` is the pre-filled `https://github.com/<repo>/issues/new?title=…&body=…&labels=bug`
+  (body capped at 6000 chars in the URL; the file always has the whole report).
+- `last`: `{ ok, hasError, path, ...storedRecord }`.
+- `create`: needs a GitHub credential — `GITHUB_TOKEN`/`GH_TOKEN`/`WETACA_REPORT_TOKEN`, else
+  `gh auth token`. No credential → exit 3 (`github_auth_required`) with `suggested_commands`.
+  Searches `repo:<repo> is:issue in:body "wetaca-report-fingerprint: <fp>"` first and returns
+  `mode: "existing"` when the fingerprint is already open (`--force` bypasses). Confirmation shows
+  the exact public body unless `--yes`. Returns `{ ok, mode: "created", issue: { number, url, state, labels } }`.
+- `--dry-run` on `create` returns `wouldSend: { repo, title, body, labels }` and performs no network call.
+- Flags: `--title`, `--notes`, `--expected`, `--repo OWNER/REPO` (default: the package's own repo;
+  env `WETACA_REPORT_REPO`), `--error-file FILE` (JSON error wrapper from
+  `--error-format json`), `--command "noun verb"`, `--doctor`, `--open`, `--force`.
+- `WETACA_GITHUB_API` (or `GITHUB_API_URL`) overrides `https://api.github.com` — GHES and tests.
+- GitHub errors: 401/403 → exit 3 (`github_auth`), 404 → exit 5, other → exit 6
+  (`github_http_<status>`).

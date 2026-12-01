@@ -57,7 +57,7 @@ export function extractRefreshToken(text) {
   return null;
 }
 
-async function confirm(flags, summary) {
+export async function confirm(flags, summary) {
   if (flags.yes) return;
   if (flags.noInput || !process.stdin.isTTY) {
     throw usageError(
@@ -74,7 +74,7 @@ async function confirm(flags, summary) {
 }
 
 function requireId(v, what) {
-  if (!v) throw usageError(`Missing <${what}>.`);
+  if (!v) throw usageError(`Missing <${String(what).replace(/[<>]/g, '')}>.`);
   return v;
 }
 

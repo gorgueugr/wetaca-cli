@@ -106,6 +106,24 @@ JSON on stdout, JSON errors with `--error-format json`, stable exit codes
 
 Golden rule for agents: read a lot, write little, and show a summary before `--yes`.
 
+### Reportar un fallo (para agentes y humanos)
+
+El CLI guarda el último fallo real en `~/.config/wetaca-cli/last-error.json`, ya redactado:
+
+```bash
+wetaca report show          # título + cuerpo + URL de issue prerellenada (sin credenciales)
+wetaca report show --open   # abre el formulario de GitHub en el navegador
+wetaca report create --yes  # crea el issue con `gh auth token` o GITHUB_TOKEN
+```
+
+- Se redactan antes de escribir nada: JWT de sesión, cookies, cabeceras `authorization`, tokens de
+  GitHub/npm, correos, teléfonos, direcciones y los valores de `--token --street --city --zipcode --code`.
+- Mismo fallo → mismo fingerprint `wf-…` → reutiliza el issue abierto (`mode: "existing"`) en vez de duplicarlo.
+- `--doctor` adjunta la salida de `wetaca doctor`; `--notes "…"` añade contexto (no metas datos de la cuenta).
+- `report` no necesita sesión de Wetaca. Sin credencial de GitHub: `report show --open` y pega el
+  contenido de `report_path`.
+
+
 Automation ideas (cron):
 - Every Thursday: `suggestion show` → summary via Telegram → you reply with changes → agent applies them with `--yes`.
 - Every Wednesday: if `suggestion show | jq -r .validUntil` is close and `skip=false`, send a reminder to decide on pausing.

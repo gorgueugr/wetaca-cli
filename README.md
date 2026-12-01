@@ -38,6 +38,28 @@ wetaca skills get wetaca-usage
 
 A portable skill file is also available at [`skill/SKILL.md`](skill/SKILL.md) for platforms with skill directories (Hermes: `hermes skills install https://raw.githubusercontent.com/gorgueugr/wetaca-cli/master/skill/SKILL.md`).
 
+## Report a bug (agents included)
+
+Every real failure is cached locally with secrets and personal data stripped, so an agent can turn
+"it broke" into a usable issue without ever seeing the user's credentials:
+
+```
+wetaca report show            # title + body + pre-filled GitHub URL (no credentials needed)
+wetaca report last            # the stored failure, raw
+wetaca report create --yes    # files the issue via `gh auth token` / GITHUB_TOKEN
+```
+
+- Redaction happens before anything is written: session JWTs, cookies, `authorization` headers,
+  GitHub/npm tokens, e-mail addresses, phone numbers, street addresses, and the values of
+  `--token --refresh-token --street --city --zipcode --code` never reach the report.
+- **Deduped by fingerprint**: the same failure always hashes to the same `wf-…` id, so a second run
+  returns the open issue (`mode: "existing"`) instead of a duplicate. `--force` files anyway.
+- No GitHub credential? `wetaca report show --open` opens the pre-filled form, and `report_path`
+  in the JSON holds the full markdown.
+- `--doctor` attaches `wetaca doctor`, `--notes "…"` adds context, `--error-file F` reports an error
+  captured elsewhere (`wetaca … --error-format json 2> err.json`).
+- `report` needs no Wetaca session.
+
 ## Get started
 
 ```
@@ -82,6 +104,7 @@ wetaca skills get wetaca-usage
 | [Extracted operations](docs/api-operations/) | the ~190 GraphQL documents from Wetaca's website |
 | [Agent guide](docs/agent-guide.md) | `wetaca skills get wetaca-usage` |
 | [Agent skill](skill/SKILL.md) | portable SKILL.md for skill hubs (Hermes, Claude Code, OpenCode...) |
+| [Spanish guide](docs/GUIA.md) | day-to-day recipes in Spanish |
 
 ## Good to know
 

@@ -1,6 +1,6 @@
 {
   "name": "wetaca-cli",
-  "version": "0.2.6",
+  "version": "0.3.0",
   "description": "Manage your Wetaca from the terminal: subscription, weekly menu, deliveries and orders. Built for people and AI agents.",
   "type": "module",
   "bin": {
@@ -41,6 +41,9 @@
   },
   "engines": {
     "node": ">=18"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.mjs"
   },
   "license": "MIT"
 }
